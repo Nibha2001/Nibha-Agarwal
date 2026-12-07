@@ -1,0 +1,355 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function getProject(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)).data;
+    }
+
+    function projectExists(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId));
+    }
+
+    function getProjectAfter(projectId) {
+      return getAfter(/databases/$(database)/documents/projects/$(projectId)).data;
+    }
+
+    function projectExistsAfter(projectId) {
+      return existsAfter(/databases/$(database)/documents/projects/$(projectId));
+    }
+
+    function isProjectOwner(projectId) {
+      return isSignedIn()
+        && projectExists(projectId)
+        && getProject(projectId).ownerId == request.auth.uid;
+    }
+
+    function isProjectMember(projectId) {
+      return isSignedIn()
+        && projectExists(projectId)
+        && (
+          getProject(projectId).ownerId == request.auth.uid
+          || exists(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid))
+        );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['Student', 'Lab Partner', 'TA / Mentor', 'PI']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDockingParams(dp) {
+      return dp is map
+        && dp.keys().hasAll(['pH', 'saltMolarity', 'gridRadiusA', 'exhaustiveness', 'pocketSeparation'])
+        && dp.keys().hasOnly(['pH', 'saltMolarity', 'gridRadiusA', 'exhaustiveness', 'pocketSeparation'])
+        && dp.pH is number && dp.pH >= 0 && dp.pH <= 14
+        && dp.saltMolarity is number && dp.saltMolarity >= 0 && dp.saltMolarity <= 5
+        && dp.gridRadiusA is number && dp.gridRadiusA >= 4 && dp.gridRadiusA <= 40
+        && dp.exhaustiveness is int && dp.exhaustiveness >= 1 && dp.exhaustiveness <= 32
+        && dp.pocketSeparation is number && dp.pocketSeparation >= 0 && dp.pocketSeparation <= 1;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'description', 'targetId',
+          'customSequence', 'sequenceMode', 'variantSequence',
+          'selectedLigandId', 'selectedResidueIndex', 'allowRoomJoin',
+          'dockingParams', 'checkpoints', 'updatedBy', 'version',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'description', 'targetId',
+          'customSequence', 'sequenceMode', 'variantSequence',
+          'selectedLigandId', 'selectedResidueIndex', 'allowRoomJoin',
+          'dockingParams', 'checkpoints', 'updatedBy', 'version',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() >= 2 && data.id.size() <= 64
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && isValidId(data.targetId) && data.targetId.size() <= 64
+        && data.customSequence is string && data.customSequence.size() >= 1 && data.customSequence.size() <= 1500
+        && data.sequenceMode in ['protein', 'dna']
+        && data.variantSequence is string && data.variantSequence.size() <= 1500
+        && isValidId(data.selectedLigandId) && data.selectedLigandId.size() <= 64
+        && data.selectedResidueIndex is int && data.selectedResidueIndex >= 0 && data.selectedResidueIndex <= 2000
+        && data.allowRoomJoin is bool
+        && isValidDockingParams(data.dockingParams)
+        && data.checkpoints is list && data.checkpoints.size() <= 10
+        && (data.checkpoints.size() == 0 || data.checkpoints[0] is map)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 64
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'uid', 'projectId', 'projectName', 'displayName',
+          'role', 'activeTab', 'selectedResidue', 'lastActiveAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'projectId', 'projectName', 'displayName',
+          'role', 'activeTab', 'selectedResidue', 'lastActiveAt'
+        ])
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && isValidId(data.projectId) && data.projectId.size() >= 2 && data.projectId.size() <= 64
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+        && data.role in ['Owner', 'Collaborator']
+        && data.activeTab is string && data.activeTab.size() <= 32
+        && data.selectedResidue is int && data.selectedResidue >= 0 && data.selectedResidue <= 2000
+        && data.lastActiveAt is timestamp;
+    }
+
+    function isValidDockingRun(data) {
+      return data.keys().hasAll([
+          'id', 'authorId', 'author', 'targetId', 'ligandId', 'ligandName',
+          'affinityKcalMol', 'estimatedKiNm', 'hBondCount', 'hydrophobicContacts',
+          'stericClashScore', 'lipinskiViolations', 'gridRadiusA', 'exhaustiveness',
+          'poseOffset', 'interactedResidues', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorId', 'author', 'targetId', 'ligandId', 'ligandName',
+          'affinityKcalMol', 'estimatedKiNm', 'hBondCount', 'hydrophobicContacts',
+          'stericClashScore', 'lipinskiViolations', 'gridRadiusA', 'exhaustiveness',
+          'poseOffset', 'interactedResidues', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() >= 2 && data.id.size() <= 64
+        && isValidId(data.authorId) && data.authorId == request.auth.uid
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 64
+        && isValidId(data.targetId) && data.targetId.size() <= 64
+        && isValidId(data.ligandId) && data.ligandId.size() <= 64
+        && data.ligandName is string && data.ligandName.size() >= 1 && data.ligandName.size() <= 120
+        && data.affinityKcalMol is number
+        && data.estimatedKiNm is number
+        && data.hBondCount is int && data.hBondCount >= 0 && data.hBondCount <= 50
+        && data.hydrophobicContacts is int && data.hydrophobicContacts >= 0 && data.hydrophobicContacts <= 100
+        && data.stericClashScore is number
+        && data.lipinskiViolations is int && data.lipinskiViolations >= 0 && data.lipinskiViolations <= 4
+        && data.gridRadiusA is number
+        && data.exhaustiveness is int
+        && data.poseOffset is list && data.poseOffset.size() == 3 && data.poseOffset[0] is number
+        && data.interactedResidues is list && data.interactedResidues.size() <= 32
+        && (data.interactedResidues.size() == 0 || data.interactedResidues[0] is int)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnnotation(data) {
+      return data.keys().hasAll([
+          'id', 'authorId', 'author', 'residueIndex',
+          'residueLabel', 'category', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorId', 'author', 'residueIndex',
+          'residueLabel', 'category', 'note', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id.size() >= 2 && data.id.size() <= 64
+        && isValidId(data.authorId) && data.authorId == request.auth.uid
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 64
+        && data.residueIndex is int && data.residueIndex >= 1 && data.residueIndex <= 2000
+        && data.residueLabel is string && data.residueLabel.size() >= 1 && data.residueLabel.size() <= 32
+        && data.category in ['Catalytic', 'Binding', 'Mutation', 'Question']
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Profiles (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. BioDock Collaborative Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId)
+        && isSignedIn()
+        && (
+          resource == null
+          || existing().ownerId == request.auth.uid
+          || exists(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid))
+          || existing().allowRoomJoin == true
+        );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(projectId)
+        && isVerifiedUser()
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(projectId)
+        && isVerifiedUser()
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates project metadata or room sharing settings
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'description', 'allowRoomJoin', 'updatedBy', 'version', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Owner or Member updates scientific analysis / docking / journey state
+          (
+            (
+              existing().ownerId == request.auth.uid
+              || exists(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid))
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'targetId', 'customSequence', 'sequenceMode', 'variantSequence',
+              'selectedLigandId', 'selectedResidueIndex', 'dockingParams',
+              'checkpoints', 'updatedBy', 'version', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(projectId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      // 2a. Members & Live Presence Subcollection (Master Gate)
+      match /members/{memberId} {
+        allow get: if isValidId(projectId) && isValidId(memberId) && isProjectMember(projectId);
+        allow list: if isSignedIn() && (
+          resource.data.uid == request.auth.uid
+          || isProjectMember(projectId)
+        );
+        allow create: if isValidId(projectId)
+          && isValidId(memberId)
+          && isVerifiedUser()
+          && memberId == request.auth.uid
+          && isValidMember(incoming())
+          && incoming().projectId == projectId
+          && incoming().lastActiveAt == request.time
+          && projectExistsAfter(projectId)
+          && (
+            (getProjectAfter(projectId).ownerId == request.auth.uid && incoming().role == 'Owner')
+            || (getProjectAfter(projectId).allowRoomJoin == true && incoming().role == 'Collaborator')
+          );
+        allow update: if isValidId(projectId)
+          && isValidId(memberId)
+          && isVerifiedUser()
+          && memberId == request.auth.uid
+          && isProjectMember(projectId)
+          && isValidMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().projectId == existing().projectId
+          && incoming().role == existing().role
+          && incoming().lastActiveAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'projectName', 'displayName', 'activeTab', 'selectedResidue', 'lastActiveAt'
+          ]);
+        allow delete: if isValidId(projectId)
+          && isValidId(memberId)
+          && isVerifiedUser()
+          && (memberId == request.auth.uid || isProjectOwner(projectId));
+      }
+
+      // 2b. Docking Runs Subcollection (Master Gate)
+      match /dockingRuns/{runId} {
+        allow get: if isValidId(projectId) && isValidId(runId) && isProjectMember(projectId);
+        allow list: if isSignedIn() && isProjectMember(projectId);
+        allow create: if isValidId(projectId)
+          && isValidId(runId)
+          && isVerifiedUser()
+          && isProjectMember(projectId)
+          && isValidDockingRun(incoming())
+          && incoming().id == runId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(projectId)
+          && isValidId(runId)
+          && isVerifiedUser()
+          && isProjectMember(projectId)
+          && (existing().authorId == request.auth.uid || isProjectOwner(projectId));
+      }
+
+      // 2c. Residue Annotations Subcollection (Master Gate)
+      match /annotations/{annotationId} {
+        allow get: if isValidId(projectId) && isValidId(annotationId) && isProjectMember(projectId);
+        allow list: if isSignedIn() && isProjectMember(projectId);
+        allow create: if isValidId(projectId)
+          && isValidId(annotationId)
+          && isVerifiedUser()
+          && isProjectMember(projectId)
+          && isValidAnnotation(incoming())
+          && incoming().id == annotationId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(projectId)
+          && isValidId(annotationId)
+          && isVerifiedUser()
+          && isProjectMember(projectId)
+          && (existing().authorId == request.auth.uid || isProjectOwner(projectId));
+      }
+    }
+
+    // CollectionGroup query support for listing collaborative workspaces a user joined
+    match /{path=**}/members/{memberId} {
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

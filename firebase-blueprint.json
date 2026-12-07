@@ -1,0 +1,354 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private researcher profile isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Student", "Lab Partner", "TA / Mentor", "PI"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "BioDockProject": {
+      "title": "BioDockProject",
+      "description": "Collaborative bioinformatics & 3D drug discovery workspace synced across devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customSequence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "sequenceMode": {
+          "type": "string",
+          "enum": ["protein", "dna"]
+        },
+        "variantSequence": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "selectedLigandId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "selectedResidueIndex": {
+          "type": "integer"
+        },
+        "allowRoomJoin": {
+          "type": "boolean"
+        },
+        "dockingParams": {
+          "type": "object"
+        },
+        "checkpoints": {
+          "type": "array"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "version": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "description",
+        "targetId",
+        "customSequence",
+        "sequenceMode",
+        "variantSequence",
+        "selectedLigandId",
+        "selectedResidueIndex",
+        "allowRoomJoin",
+        "dockingParams",
+        "checkpoints",
+        "updatedBy",
+        "version",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectMember": {
+      "title": "ProjectMember",
+      "description": "Collaborator membership & live presence record for a BioDock project room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Owner", "Collaborator"]
+        },
+        "activeTab": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "selectedResidue": {
+          "type": "integer"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "projectId", "projectName", "displayName", "role", "activeTab", "selectedResidue", "lastActiveAt"]
+    },
+    "DockingRun": {
+      "title": "DockingRun",
+      "description": "Scored virtual ligand docking pose persisted under a BioDock project.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "ligandId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "ligandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "affinityKcalMol": {
+          "type": "number"
+        },
+        "estimatedKiNm": {
+          "type": "number"
+        },
+        "hBondCount": {
+          "type": "integer"
+        },
+        "hydrophobicContacts": {
+          "type": "integer"
+        },
+        "stericClashScore": {
+          "type": "number"
+        },
+        "lipinskiViolations": {
+          "type": "integer"
+        },
+        "gridRadiusA": {
+          "type": "number"
+        },
+        "exhaustiveness": {
+          "type": "integer"
+        },
+        "poseOffset": {
+          "type": "array"
+        },
+        "interactedResidues": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorId",
+        "author",
+        "targetId",
+        "ligandId",
+        "ligandName",
+        "affinityKcalMol",
+        "estimatedKiNm",
+        "hBondCount",
+        "hydrophobicContacts",
+        "stericClashScore",
+        "lipinskiViolations",
+        "gridRadiusA",
+        "exhaustiveness",
+        "poseOffset",
+        "interactedResidues",
+        "createdAt"
+      ]
+    },
+    "ResidueAnnotation": {
+      "title": "ResidueAnnotation",
+      "description": "Collaborative structural biology note pinned to a specific residue index.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "residueIndex": {
+          "type": "integer"
+        },
+        "residueLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Catalytic", "Binding", "Mutation", "Question"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorId",
+        "author",
+        "residueIndex",
+        "residueLabel",
+        "category",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private researcher profile containing email PII, strictly isolated to owner."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/BioDockProject" },
+      "description": "Shared drug discovery & sequence analysis workspace synced across devices."
+    },
+    "/projects/{projectId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ProjectMember" },
+      "description": "Collaborator membership & live presence records for a project."
+    },
+    "/projects/{projectId}/dockingRuns/{runId}": {
+      "schema": { "$ref": "#/entities/DockingRun" },
+      "description": "Virtual docking run benchmarks belonging to a project."
+    },
+    "/projects/{projectId}/annotations/{annotationId}": {
+      "schema": { "$ref": "#/entities/ResidueAnnotation" },
+      "description": "Collaborative 3D residue annotations pinned by project members."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Remix BioDock",
+  "description": "Bioinformatics learning and drug discovery workspace featuring sequence analysis, interactive 3D protein-ligand docking, and real-time collaborative cloud project syncing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
